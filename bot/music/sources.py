@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import shlex
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -112,20 +113,23 @@ class YTDLSource(PCMVolumeTransformer):
             "-nostdin",
         ]
         headers = data.get("http_headers") or {}
+        header_lines = []
         ua = headers.get("User-Agent")
         if ua:
-            before += ["-user_agent", ua]
+            header_lines.append(f"User-Agent: {ua}")
         referer = headers.get("Referer")
         if referer:
-            before += ["-referer", referer]
+            header_lines.append(f"Referer: {referer}")
+        if header_lines:
+            before += ["-headers", "\r\n".join(header_lines) + "\r\n"]
         if seek > 0:
             before += ["-ss", f"{seek:.2f}"]
 
-        options = "-vn -ac 2 -ar 48000 -f s16le"
+        options = "-vn"
 
         ffmpeg_source = FFmpegPCMAudio(
             stream_url,
-            before_options=" ".join(before),
+            before_options=shlex.join(before),
             options=options,
             executable=config.ffmpeg_path,
         )
@@ -135,7 +139,7 @@ class YTDLSource(PCMVolumeTransformer):
     async def from_meta(cls, meta: TrackMeta, config: Config, *, volume: float, seek: float = 0.0) -> "YTDLSource":
         opts = stream_ytdl_opts(config)
         key = meta.resolve_key
-        data = await asyncio.to_thread(_sync_extract, config, opts, key, False)
+        data = await asyncio.to_thread(_sync_extract, config, opts, key, download=False)
         if data and "entries" in data:
             entries = [e for e in data["entries"] if e]
             if not entries:
@@ -168,7 +172,7 @@ def _entry_to_meta(entry: dict, requester_id: int, requester_name: str, label: s
 async def extract_flat(config: Config, query: str, *, max_entries: int = 200) -> tuple[list[TrackMeta], str]:
     """Extract a YouTube playlist / channel / mix as a list of TrackMeta (lazy)."""
     opts = flat_ytdl_opts(config)
-    data = await asyncio.to_thread(_sync_extract, config, opts, query, False)
+    data = await asyncio.to_thread(_sync_extract, config, opts, query, download=False)
     if not data:
         return [], "Unknown"
     label = data.get("extractor_key", "YouTube")
@@ -193,7 +197,7 @@ async def search_tracks(config: Config, query: str, *, limit: int = 5) -> list[T
     """Return up to `limit` search results as TrackMeta (lazy, webpage_url set)."""
     opts = flat_ytdl_opts(config)
     opts["noplaylist"] = True
-    data = await asyncio.to_thread(_sync_extract, config, opts, f"ytsearch{limit}:{query}", False)
+    data = await asyncio.to_thread(_sync_extract, config, opts, f"ytsearch{limit}:{query}", download=False)
     entries = (data or {}).get("entries") or []
     return [
         _entry_to_meta(e, 0, "", "YouTube")

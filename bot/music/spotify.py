@@ -143,9 +143,12 @@ class SpotifyClient:
 
     def get_artist_top_tracks(self, artist_id: str) -> list[TrackRef]:
         try:
-            data = self.sp.artist_top_tracks(artist_id, market="US")
+            data = self.sp.artist_top_tracks(artist_id, country="US")
         except SpotifyException:
-            data = self.sp.artist_top_tracks(artist_id)
+            try:
+                data = self.sp.artist_top_tracks(artist_id)
+            except SpotifyException:
+                data = {}
         return [self._track_ref(t) for t in data.get("tracks", []) if t.get("name")]
 
     def get_artist_discography(self, artist_id: str, max_tracks: int = 150) -> list[TrackRef]:
@@ -182,9 +185,19 @@ class SpotifyClient:
         return refs
 
     def search_artist(self, name: str) -> dict | None:
-        data = self.sp.search(q=name, type="artist", limit=1)
+        data = self.sp.search(q=name, type="artist", limit=10)
         artists = data.get("artists", {}).get("items", [])
-        return artists[0] if artists else None
+        if not artists:
+            return None
+        key = name.strip().lower()
+        for a in artists:
+            if a.get("name", "").strip().lower() == key:
+                return a
+        for a in artists:
+            n = a.get("name", "").strip().lower()
+            if key in n or n in key:
+                return a
+        return artists[0]
 
     def resolve_to_queries(self, text: str, *, max_discography: int = 150) -> tuple[list[TrackRef], str]:
         """Return (refs, label) for a spotify url/uri, or raise SpotifyError."""
