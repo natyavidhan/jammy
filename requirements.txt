@@ -1,0 +1,15 @@
+# Core
+discord.py[voice]>=2.5.0
+python-dotenv>=1.0.1
+
+# Audio / sources
+yt-dlp>=2024.8.6
+
+# Spotify
+spotipy>=2.24.0
+
+# Database
+aiosqlite>=0.20.0
+
+# Voice crypto
+PyNaCl>=1.5.0
