@@ -77,9 +77,13 @@ class Database:
             raise RuntimeError("Database not connected")
         return self._conn
 
+    _now_seq = 0
+
     @staticmethod
     def _now() -> str:
-        return datetime.now(timezone.utc).isoformat(timespec="seconds")
+        Database._now_seq += 1
+        ts = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+        return f"{ts}#{Database._now_seq:06d}"
 
     async def log_command(
         self,
@@ -127,7 +131,7 @@ class Database:
 
     async def get_song_history(self, guild_id: str, limit: int = 25, offset: int = 0):
         async with self.conn.execute(
-            "SELECT title, url, source, requester_name, played_at FROM song_history "
+            "SELECT title, url, source, duration, requester_name, played_at FROM song_history "
             "WHERE guild_id = ? ORDER BY played_at DESC LIMIT ? OFFSET ?",
             (guild_id, limit, offset),
         ) as cur:

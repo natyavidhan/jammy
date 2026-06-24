@@ -21,8 +21,8 @@ from ..config import Config
 
 
 YOUTUBE_RE = re.compile(
-    r"(?:https?://)?(?:www\.|m\.)?(?:youtube\.com/(?:watch\?v=|playlist\?list=|channel/|c/|@[\w.-]+/)"
-    r"|youtu\.be/)",
+    r"(?:https?://)?(?:www\.|m\.)?(?:youtube\.com/(?:watch\?v=|playlist\?list=|channel/|c/|@[\w.\-]+"
+    r"|user/[\w.\-]+)|youtu\.be/)",
     re.IGNORECASE,
 )
 
