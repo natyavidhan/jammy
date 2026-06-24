@@ -117,19 +117,19 @@ class Database:
         )
         await self.conn.commit()
 
-    async def get_command_history(self, guild_id: str, limit: int = 25):
+    async def get_command_history(self, guild_id: str, limit: int = 25, offset: int = 0):
         async with self.conn.execute(
             "SELECT user_name, command, args, success, ts FROM command_history "
-            "WHERE guild_id = ? ORDER BY ts DESC LIMIT ?",
-            (guild_id, limit),
+            "WHERE guild_id = ? ORDER BY ts DESC LIMIT ? OFFSET ?",
+            (guild_id, limit, offset),
         ) as cur:
             return await cur.fetchall()
 
-    async def get_song_history(self, guild_id: str, limit: int = 25):
+    async def get_song_history(self, guild_id: str, limit: int = 25, offset: int = 0):
         async with self.conn.execute(
             "SELECT title, url, source, requester_name, played_at FROM song_history "
-            "WHERE guild_id = ? ORDER BY played_at DESC LIMIT ?",
-            (guild_id, limit),
+            "WHERE guild_id = ? ORDER BY played_at DESC LIMIT ? OFFSET ?",
+            (guild_id, limit, offset),
         ) as cur:
             return await cur.fetchall()
 
