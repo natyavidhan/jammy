@@ -39,6 +39,7 @@ class JammyBot(commands.Bot):
         self.players: dict[int, Player] = {}
         self._prefix_cache: dict[int, str] = {}
         self._alone_tasks: dict[int, asyncio.Task] = {}
+        self._synced = False
 
     async def _get_prefix(self, bot, message: discord.Message) -> list[str]:
         if message.guild is None:
@@ -58,6 +59,9 @@ class JammyBot(commands.Bot):
 
     async def on_ready(self) -> None:
         self.log.info("Logged in as %s (id=%s) in %d guild(s)", self.user, self.user.id, len(self.guilds))
+        if self._synced:
+            return
+        self._synced = True
         try:
             await self.tree.sync()
             for guild in self.guilds:
@@ -136,8 +140,7 @@ class JammyBot(commands.Bot):
 
         if player.voice.channel is None:
             return
-        humans = [m for m in player.voice.channel.members if not m.bot]
-        if not humans:
+        if player.listener_count() == 0:
             self._schedule_alone_leave(guild_id)
         else:
             self._cancel_alone_leave(guild_id)

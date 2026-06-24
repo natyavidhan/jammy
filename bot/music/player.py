@@ -104,9 +104,26 @@ class Player:
         return None
 
     def listener_count(self) -> int:
+        """Number of non-bot humans in the bot's voice channel (0 = alone).
+
+        Uses ``guild.voice_states`` (populated by the non-privileged voice_states
+        intent) so it works without the privileged SERVER MEMBERS intent.
+        """
         if not self.voice or not self.voice.channel:
-            return 1
-        return sum(1 for m in self.voice.channel.members if not m.bot)
+            return 0
+        guild = self.voice.guild
+        bot_id = self.bot.user.id if self.bot.user else 0
+        count = 0
+        for uid, state in getattr(guild, "voice_states", {}).items():
+            if state.channel is None or state.channel.id != self.voice.channel.id:
+                continue
+            if uid == bot_id:
+                continue
+            member = guild.get_member(uid)
+            if member is not None and member.bot:
+                continue
+            count += 1
+        return count
 
     def queue_add(self, metas: list[TrackMeta], *, head: bool = False) -> None:
         if head:

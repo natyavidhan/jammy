@@ -420,7 +420,7 @@ class MusicCog(commands.Cog):
         app_commands.Choice(name="Track", value="track"),
         app_commands.Choice(name="Queue", value="queue"),
     ])
-    async def loop(self, ctx: commands.Context, mode: app_commands.Choice[str] | None = None) -> None:
+    async def loop(self, ctx: commands.Context, mode: str | None = None) -> None:
         await ctx.defer()
         player = await self._require_player(ctx)
         if player is None or not await self._check_control(ctx, player):
@@ -430,7 +430,12 @@ class MusicCog(commands.Cog):
         if mode is None:
             new = order[(order.index(player.loop) + 1) % len(order)]
         else:
-            new = LoopMode(mode.value)
+            try:
+                new = LoopMode(mode)
+            except ValueError:
+                await ctx.send(embed=error_embed("Invalid loop mode. Use off, track, or queue.", self.config))
+                await self._log(ctx, "loop", mode, success=False)
+                return
         await player.set_loop(new)
         label = {"off": "off", "track": "track 🔂", "queue": "queue 🔁"}[new.value]
         await ctx.send(embed=success_embed(f"🔁 Loop mode: **{label}**.", self.config))
@@ -521,8 +526,7 @@ class MusicCog(commands.Cog):
     @commands.has_guild_permissions(manage_guild=True)
     async def setdj(self, ctx: commands.Context, role: discord.Role | None = None) -> None:
         await ctx.defer()
-        await self.bot.db.upsert_setting(str(ctx.guild.id), dj_role_id=str(role.id) if role else None)
-        self.bot._prefix_cache.pop(ctx.guild.id, None)
+        await self.bot.db.upsert_setting(str(ctx.guild.id), dj_role_id=role.id if role else None)
         await ctx.send(
             embed=success_embed(
                 f"DJ role set to **{role.name}**." if role else "DJ role cleared — everyone can control.",
@@ -584,6 +588,49 @@ class MusicCog(commands.Cog):
         embed.description = "\n".join(lines)[:4096]
         await ctx.send(embed=embed)
         await self._log(ctx, "stats")
+
+    @commands.hybrid_command(name="ping", description="Show the bot's latency")
+    async def ping(self, ctx: commands.Context) -> None:
+        await ctx.defer()
+        await ctx.send(embed=success_embed(f"🏓 Pong! `{round(self.bot.latency * 1000)}ms`", self.config))
+        await self._log(ctx, "ping")
+
+    @commands.hybrid_command(name="help", description="Show all commands and what they do")
+    async def help(self, ctx: commands.Context) -> None:
+        prefix = self.bot._prefix_cache.get(ctx.guild.id, self.config.prefix) if ctx.guild else self.config.prefix
+        embed = discord.Embed(
+            title="🎵 Jammy — Commands",
+            description=f"Use me via slash commands or prefix `{prefix}`. Example: `{prefix}play daft punk get lucky`",
+            color=self.config.embed_color,
+        )
+        embed.add_field(
+            name="Playback",
+            value=(
+                "`play` `playnext` `artist` `search` — add music (YouTube / Spotify / link / name)\n"
+                "`pause` `resume` `skip` `previous` `stop` — control playback\n"
+                "`seek` `forward` `rewind` — jump around the current track\n"
+                "`loop` `autoplay` — loop track/queue and related-song autoplay"
+            ),
+            inline=False,
+        )
+        embed.add_field(
+            name="Queue",
+            value="`queue` `nowplaying` (`np`) `shuffle` `clear` `remove` `volume`",
+            inline=False,
+        )
+        embed.add_field(
+            name="Library & stats",
+            value="`save` `favorites` `stats` `recent` `history`",
+            inline=False,
+        )
+        embed.add_field(
+            name="Admin (Manage Server)",
+            value="`setdj` `prefix` `clearhistory` `join` `leave`",
+            inline=False,
+        )
+        embed.set_footer(text="Tip: Spotify artist/playlist links and YouTube playlist/channel links are auto-expanded.")
+        await ctx.send(embed=embed)
+        await self._log(ctx, "help")
 
     async def cog_command_error(self, ctx: commands.Context, error: Exception) -> None:
         if isinstance(error, commands.MissingPermissions):

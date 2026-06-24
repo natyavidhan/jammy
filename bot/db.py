@@ -154,9 +154,10 @@ class Database:
                 "autoplay": True,
                 "prefix": self.config.prefix,
             }
+        dj = row["dj_role_id"]
         return {
-            "dj_role_id": row["dj_role_id"],
-            "volume": row["volume"],
+            "dj_role_id": int(dj) if dj is not None else None,
+            "volume": int(row["volume"]),
             "autoplay": bool(row["autoplay"]),
             "prefix": row["prefix"] or self.config.prefix,
         }
@@ -166,14 +167,23 @@ class Database:
         updates = {k: v for k, v in fields.items() if k in allowed}
         if not updates:
             return
-        cols = list(updates.keys())
-        placeholders = ", ".join(f"{c} = ?" for c in cols)
-        values = [updates[c] for c in cols]
-        await self.conn.execute(
-            f"INSERT INTO guild_settings (guild_id, volume, autoplay) VALUES (?, ?, 1) "
-            f"ON CONFLICT(guild_id) DO UPDATE SET {placeholders}",
-            (guild_id, self.config.default_volume, *values),
+        row = {
+            "guild_id": guild_id,
+            "dj_role_id": None,
+            "volume": self.config.default_volume,
+            "autoplay": 1,
+            "prefix": None,
+        }
+        for k, v in updates.items():
+            row[k] = v
+        cols = ["guild_id", "dj_role_id", "volume", "autoplay", "prefix"]
+        placeholders = ",".join("?" for _ in cols)
+        assignments = ", ".join(f"{c}=excluded.{c}" for c in updates.keys())
+        sql = (
+            f"INSERT INTO guild_settings ({','.join(cols)}) VALUES ({placeholders}) "
+            f"ON CONFLICT(guild_id) DO UPDATE SET {assignments}"
         )
+        await self.conn.execute(sql, tuple(row[c] for c in cols))
         await self.conn.commit()
 
     async def add_favorite(self, user_id: str, guild_id: str, title: str, url: str) -> bool:

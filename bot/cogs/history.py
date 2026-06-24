@@ -35,13 +35,12 @@ class HistoryCog(commands.Cog):
         app_commands.Choice(name="Commands", value="commands"),
         app_commands.Choice(name="Songs", value="songs"),
     ])
-    async def history(self, ctx: commands.Context, kind: app_commands.Choice[str] | None = None,
-                      page: int = 1) -> None:
+    async def history(self, ctx: commands.Context, kind: str | None = None, page: int = 1) -> None:
         await ctx.defer()
         if ctx.guild is None:
             await ctx.send(embed=error_embed("Only works in servers.", self.config))
             return
-        k = kind.value if kind else "commands"
+        k = kind or "commands"
         page = max(1, page)
         size = self.config.history_page_size
         offset = (page - 1) * size
