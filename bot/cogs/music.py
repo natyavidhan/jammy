@@ -365,7 +365,7 @@ class MusicCog(commands.Cog):
             return
         embed, p, total = queue_embed(player, self.config, page - 1)
         view = QueueView(player, self.config, page=p)
-        view.children[1].disabled = p <= 0
+        view.children[0].disabled = p <= 0
         view.children[2].disabled = p >= total - 1
         await ctx.send(embed=embed, view=view)
         await self._log(ctx, "queue", str(page))

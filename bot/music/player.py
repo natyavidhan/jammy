@@ -207,6 +207,10 @@ class Player:
     async def _advance(self, error: Exception | None) -> None:
         if self._stopping:
             return
+        # If a new track is already playing (e.g. play was called right after a
+        # stop/skip), a stale after-callback must not double-advance.
+        if self.voice and self.voice.is_playing():
+            return
 
         pending = self._pending
         self._pending = None

@@ -201,7 +201,7 @@ class QueueView(View):
     async def _render(self, interaction: Interaction) -> None:
         embed, page, total = queue_embed(self.player, self.config, self.page)
         self.page = page
-        self.children[1].disabled = page <= 0
+        self.children[0].disabled = page <= 0
         self.children[2].disabled = page >= total - 1
         await interaction.response.edit_message(embed=embed, view=self)
 
